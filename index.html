@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>查手机 - 教导主任模拟器</title>
+    <style>
+        :root {
+            --bg-color: #1a2a3a; --panel-bg: #2c3e50;
+            --btn-orange: #ff7f11; --btn-blue: #3b82f6;
+            --btn-green: #22c55e; --btn-red: #ef4444; --btn-purple: #8b5cf6;
+            --text-main: #ffffff; --text-sub: #94a3b8;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; padding: 0; font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--panel-bg); color: var(--text-main);
+            display: flex; justify-content: center; height: 100vh; overflow: hidden;
+        }
+        #game-container {
+            width: 100%; max-width: 480px; background-color: #f1f5f9;
+            color: #333; display: flex; flex-direction: column; position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5); overflow: hidden;
+        }
+        
+        /* 顶部状态栏 */
+        .header { background-color: var(--panel-bg); color: var(--text-main); padding: 12px 15px; display: flex; justify-content: space-between; font-size: 13px; z-index: 2;}
+        .header-col { display: flex; flex-direction: column; gap: 6px; }
+        .header-col.right { align-items: flex-end; text-align: right; }
+        
+        .time-info-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .time-info { font-weight: bold; font-size: 14px; margin-right: 4px; }
+        .weather-icon { font-size: 14px; cursor: help; }
+        
+        .sys-btn {
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+            color: #cbd5e1; padding: 3px 6px; border-radius: 4px; font-size: 11px;
+            cursor: pointer; display: flex; align-items: center; gap: 2px; transition: background 0.2s;
+        }
+        .sys-btn:hover { background: rgba(255,255,255,0.2); color: white; }
+        .sys-btn.ach-btn { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); }
+        .sys-btn.bag-btn { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
+
+        .stat-row { display: flex; align-items: center; gap: 8px; }
+        .progress-bar { width: 70px; height: 10px; background-color: rgba(255,255,255,0.2); border-radius: 5px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 100%; background-color: #22c55e; border-radius: 5px; transition: width 0.4s ease, background-color 0.4s ease; }
+        .val-highlight { color: #fbbf24; font-weight: bold; font-size: 16px; }
+        .val-danger { color: #ef4444; font-weight: bold; }
+        
+        /* 主内容区 */
+        .content { flex: 1; padding: 15px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; position: relative;}
+        .title { text-align: center; font-size: 18px; font-weight: bold; color: var(--panel-bg); margin-bottom: 5px; }
+        
+        /* 按钮样式 */
+        .action-btn { border: none; border-radius: 12px; padding: 16px; color: white; text-align: center; cursor: pointer; transition: transform 0.1s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; }
+        .action-btn:active { transform: scale(0.97); }
+        .action-btn h3 { margin: 0 0 4px 0; font-size: 17px; pointer-events: none; }
+        .action-btn p { margin: 0; font-size: 12px; opacity: 0.8; pointer-events: none; }
+        .btn-orange { background-color: var(--btn-orange); }
+        .btn-blue { background-color: var(--btn-blue); }
+        .btn-green { background-color: var(--btn-green); }
+        .btn-grey { background-color: #64748b; }
+        .btn-purple { background-color: var(--btn-purple); }
+        .btn-disabled { background-color: #94a3b8; cursor: not-allowed; filter: grayscale(100%); }
+
+        /* 日志区 */
+        .log-panel { margin-top: auto; background: #e2e8f0; border-radius: 8px; padding: 10px; height: 80px; overflow-y: auto; font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 4px; }
+        .log-line { opacity: 0.8; }
+        .log-line.highlight { color: var(--btn-orange); font-weight: bold; opacity: 1; }
+        .log-line.danger { color: var(--btn-red); font-weight: bold; opacity: 1; }
+
+        /* 弹窗系统 */
+        .modal { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.65); display: none; justify-content: center; align-items: center; padding: 15px; z-index: 10; backdrop-filter: blur(2px); }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: 16px; padding: 20px; width: 100%; text-align: center; color: #333; animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); max-height: 90vh; display: flex; flex-direction: column; }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .modal-content h2 { margin-top: 0; font-size: 20px; color: var(--panel-bg); }
+        .modal-content p { font-size: 14px; margin: 12px 0; line-height: 1.5; color: #475569; }
+        .modal-btn { background-color: var(--btn-blue); color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 12px; width: 100%; transition: opacity 0.2s; }
+        .modal-btn:hover { opacity: 0.9; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        
+        /* 悬浮通知 */
+        #toast-container { position: absolute; top: 20px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 999; pointer-events: none; }
+        .toast { background: rgba(30, 41, 59, 0.95); color: #fbbf24; padding: 10px 18px; border-radius: 30px; font-size: 13px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 1px solid rgba(251, 191, 36, 0.3); animation: slideDown 0.3s ease, fadeOut 0.3s ease 2.7s forwards; display: flex; align-items: center; gap: 6px; }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
+
+        /* 列表/结算通用 */
+        .summary-box { background: var(--panel-bg); color: white; border-radius: 16px; padding: 15px; }
+        .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed rgba(255,255,255,0.1); font-size: 14px; }
+        .summary-row:last-child { border-bottom: none; }
+        .summary-title { color: #fbbf24; font-size: 22px; font-weight: bold; margin-bottom: 12px; text-align: center; }
+        .rank-title { color: #ef4444; font-size: 24px; font-weight: 900; text-align: center; margin: 12px 0; }
+
+        .scroll-list { text-align: left; overflow-y: auto; max-height: 50vh; margin-top: 10px; padding-right: 5px; }
+        .list-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; background: #f8fafc; margin-bottom: 8px; border: 1px solid #e2e8f0; }
+        
+        .ach-item.unlocked { background: #fef3c7; border-color: #fcd34d; }
+        .ach-item.hidden-locked { background: #1e293b; border-color: #334155; color: #94a3b8; }
+        .ach-icon { font-size: 22px; filter: grayscale(100%); opacity: 0.5; }
+        .ach-item.unlocked .ach-icon, .ach-item.hidden-locked .ach-icon { filter: none; opacity: 1; }
+        .ach-info h4 { margin: 0 0 2px 0; font-size: 15px; color: #1e293b; }
+        .ach-item.hidden-locked .ach-info h4 { color: #64748b; }
+        .ach-info p { margin: 0; font-size: 12px; color: #64748b; }
+
+        .bag-item { background: #f0fdf4; border-color: #bbf7d0; }
+        .bag-info { flex: 1; }
+        .bag-info h4 { margin: 0 0 2px 0; font-size: 15px; color: #166534; }
+        .bag-info p { margin: 0; font-size: 12px; color: #15803d; }
+        .use-btn { background: var(--btn-green); color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .use-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="toast-container"></div>
+
+    <!-- 顶部状态栏 -->
+    <div class="header">
+        <div class="header-col">
+            <div class="time-info-row">
+                <span class="time-info" id="time-display">第一周 周一 · 上午</span>
+                <span class="weather-icon" id="weather-icon" title="天气">☀️</span>
+                <button class="sys-btn" onclick="manualSave()" title="保存进度">💾</button>
+                <button class="sys-btn ach-btn" onclick="showAchievements()">🏆 成就</button>
+                <button class="sys-btn bag-btn" onclick="showInventory()">🎒 背包</button>
+            </div>
+            <div class="stat-row">
+                <span>体力</span>
+                <div class="progress-bar"><div class="progress-fill" id="stamina-bar"></div></div>
+                <span id="stat-stamina">15/15</span>
+            </div>
+        </div>
+        <div class="header-col right">
+            <div>绩效 <span id="stat-perf" class="val-highlight">0</span></div>
+            <div>校风 <span id="stat-morale" class="val-danger">100优</span></div>
+            <div>查扣 <span id="stat-caught">0</span> 部</div>
+        </div>
+    </div>
+
+    <!-- 主操作区 -->
+    <div class="content">
+        <div class="title">选择行动</div>
+        <button class="action-btn btn-orange" id="btn-search" onclick="startSearch()"><h3>查手机</h3><p>消耗 2 体力，查扣手机获得绩效</p></button>
+        <button class="action-btn btn-blue" id="btn-meeting" onclick="holdMeeting()"><h3>开年级大会</h3><p>消耗 3 体力，降低概率，增加校风</p></button>
+        <button class="action-btn btn-green" onclick="rest()"><h3>休息</h3><p>回复 4 体力，度过当前时间段</p></button>
+        
+        <!-- 动态日志区 -->
+        <div class="log-panel" id="log-panel"></div>
+
+        <button class="action-btn btn-grey" onclick="resetGame()" style="margin-top: 10px; padding: 10px;"><h3>重置存档</h3></button>
+    </div>
+
+    <!-- 弹窗 -->
+    <div class="modal" id="event-modal"><div class="modal-content" id="modal-content"></div></div>
+</div>
+
+<script>
+    // --- 音效 (Web Audio API) ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+    function initAudio() { if (!audioCtx) audioCtx = new AudioContext(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
+    function playSound(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if (type === 'click') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(600, now);
+            gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'ding') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'bad') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(200, now); osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+            gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'ach') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(440, now); osc.frequency.setValueAtTime(554, now+0.1); osc.frequency.setValueAtTime(659, now+0.2);
+            gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now); osc.stop(now + 0.4);
+        }
+    }
+
+    // --- 数据库 ---
+    const achievementDB = {
+        firstBlood: { name: "破冰", desc: "首次查获手机", icon: "📱" },
+        richMan: { name: "大丰收", desc: "单次行动查获 5 部以上手机", icon: "💰" },
+        ironHead: { name: "铁血教头", desc: "校风降至 20 以下", icon: "💀" },
+        favored: { name: "教育局红人", desc: "触发教育局嘉奖事件", icon: "🏅" },
+        survivor: { name: "老油条", desc: "完成 3 周的工作", icon: "📅" },
+        h_workaholic: { name: "工作狂魔", desc: "单局累计查获 30 部手机", icon: "📈", isHidden: true },
+        h_spy: { name: "无间道", desc: "在讲台连续搜查 3 次成功", icon: "🕵️", isHidden: true },
+        h_lucky: { name: "欧皇附体", desc: "在口袋连续 3 次查获手机", icon: "🍀", isHidden: true },
+        h_tired: { name: "彻底躺平", desc: "连续休息 5 次", icon: "🛌", isHidden: true },
+        h_merciful: { name: "慈悲为怀", desc: "在抉择事件中放走学生", icon: "🕊️", isHidden: true }
+    };
+
+    const itemDB = {
+        scanner: { name: "金属探测仪", desc: "搜查前使用，本次必定查获手机", icon: "📡" },
+        coffee: { name: "特浓咖啡", desc: "立即恢复 5 点体力", icon: "☕" },
+        note: { name: "校长特批条", desc: "立即增加 20 点校风", icon: "📜" }
+    };
+
+    // 年级数值差异配置
+    const gradesConfig = {
+        '高一': { probMod: 1.2, perfMod: 0.8, desc: "新生不懂规矩，手机多但绩效低" },
+        '高二': { probMod: 1.0, perfMod: 1.0, desc: "中规中矩" },
+        '高三': { probMod: 0.6, perfMod: 1.8, desc: "老油条藏得深，但抓到重罚" }
+    };
+
+    // 天气系统
+    const weatherPool = [
+        { icon: '☀️', name: '晴天', desc: '阳光明媚，适合查手机', probMod: 0, staminaMod: 0 },
+        { icon: '🌧️', name: '雨天', desc: '学生都在教室，容易查出', probMod: 0.15, staminaMod: -1 },
+        { icon: '🥶', name: '寒潮', desc: '天气太冷，体力消耗变大', probMod: 0, staminaMod: -2 },
+        { icon: '🌫️', name: '大雾', desc: '视线不好，搜查概率降低', probMod: -0.15, staminaMod: 0 }
+    ];
+
+    // --- 状态管理 ---
+    const SAVE_KEY = 'phone_searcher_save_v3';
+    let state;
+    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const times = ['上午', '下午', '晚自习'];
+
+    function getInitialState() {
+        return {
+            week: 1, day: 1, timeSlot: 1,
+            stamina: 15, maxStamina: 15,
+            morale: 100, performance: 0, caught: 0,
+            baseProb: 0.55, probModifier: 0,
+            eventTriggeredThisTurn: false,
+            weeklyPerf: 0, weeklyCaught: 0,
+            consecutiveRest: 0, consecutiveSuccess: 0, consecutiveFail: 0,
+            unlockedAchievements: {},
+            inventory: { scanner: 0, coffee: 0, note: 0 },
+            history: { locations: [], totalCaught: 0, logs: [] },
+            weather: weatherPool[0] // 默认晴天
+        };
+    }
+
+    function initState() { state = getInitialState(); }
+
+    // --- 存档 ---
+    function saveGame(silent = false) {
+        try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+            if (!silent) showToast('💾 存档成功！');
+        } catch (e) { if (!silent) showToast('⚠️ 存档失败'); }
+    }
+
+    function loadGame() {
+        try {
+            const saved = localStorage.getItem(SAVE_KEY);
+            if (saved) {
+                state = Object.assign(getInitialState(), JSON.parse(saved));
+                updateUI();
+                renderLogs();
+                showToast('📂 已读取上次进度');
+                return true;
+            }
+        } catch (e) { console.error(e); }
+        return false;
+    }
+
+    // --- UI 更新 & 日志系统 ---
+    function addLog(text, type = 'normal') {
+        state.history.logs.push({ text, type });
+        if (state.history.logs.length > 20) state.history.logs.shift(); // 只保留最近20条
+        renderLogs();
+    }
+
+    function renderLogs() {
+        const panel = document.getElementById('log-panel');
+        if (!panel) return;
+        panel.innerHTML = state.history.logs.map(log => {
+            let cls = 'log-line';
+            if (log.type === 'highlight') cls += ' highlight';
+            if (log.type === 'danger') cls += ' danger';
+            return `<div class="${cls}">• ${log.text}</div>`;
+        }).join('');
+        panel.scrollTop = panel.scrollHeight;
+    }
+
+    function updateUI() {
+        document.getElementById('time-display').innerText = `第${state.week}周 ${days[state.day-1]} · ${times[state.timeSlot-1]}`;
+        document.getElementById('weather-icon').innerText = state.weather.icon;
+        document.getElementById('weather-icon').title = `${state.weather.name}：${state.weather.desc}`;
+        
+        let staminaPercent = (state.stamina / state.maxStamina) * 100;
+        let bar = document.getElementById('stamina-bar');
+        bar.style.width = Math.max(0, staminaPercent) + '%';
+        bar.style.backgroundColor = staminaPercent <= 25 ? '#ef4444' : (staminaPercent <= 50 ? '#fbbf24' : '#22c55e');
+        document.getElementById('stat-stamina').innerText = `${Math.max(0, state.stamina)}/${state.maxStamina}`;
+
+        let moraleEl = document.getElementById('stat-morale');
+        if (state.morale >= 80) { moraleEl.innerText = state.morale + ' 优'; moraleEl.className = 'val-highlight'; }
+        else if (state.morale >= 40) { moraleEl.innerText = state.morale + ' 良'; moraleEl.style.color = '#fbbf24'; }
+        else { moraleEl.innerText = state.morale + ' 危'; moraleEl.className = 'val-danger'; }
+
+        document.getElementById('stat-perf').innerText = state.performance;
+        document.getElementById('stat-caught').innerText = state.caught;
+
+        // 按钮状态检查 (防呆设计)
+        document.getElementById('btn-search').className = `action-btn ${state.stamina < 2 ? 'btn-disabled' : 'btn-orange'}`;
+        document.getElementById('btn-meeting').className = `action-btn ${state.stamina < 3 ? 'btn-disabled' : 'btn-blue'}`;
+    }
+
+    function openModal(html) {
+        document.getElementById('modal-content').innerHTML = html;
+        document.getElementById('event-modal').classList.add('active');
+    }
+    function closeModal() { document.getElementById('event-modal').classList.remove('active'); }
+
+    function showToast(msg) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerHTML = msg;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    // --- 成就 & 背包 ---
+    function unlockAchievement(id) {
+        if (state.unlockedAchievements[id]) return;
+        state.unlockedAchievements[id] = true;
+        playSound('ach');
+        addLog(`🏆 解锁成就：${achievementDB[id].name}！`, 'highlight');
+        showToast(`🏆 成就解锁：${achievementDB[id].name}`);
+        saveGame(true);
+    }
+
+    function showAchievements() {
+        playSound('click');
+        let html = `<h2>🏆 成就殿堂</h2><div class="scroll-list">`;
+        for (let key in achievementDB) {
+            let isUnlocked = state.unlockedAchievements[key];
+            let ach = achievementDB[key];
+            if (ach.isHidden && !isUnlocked) {
+                html += `<div class="list-item ach-item hidden-locked"><div class="ach-icon">❓</div><div class="ach-info"><h4>未知成就</h4><p>达成特定条件后解锁</p></div></div>`;
+            } else {
+                html += `<div class="list-item ach-item ${isUnlocked ? 'unlocked' : ''}"><div class="ach-icon">${ach.icon}</div><div class="ach-info"><h4>${ach.name}</h4><p>${ach.desc}</p></div></div>`;
+            }
+        }
+        html += `</div><button class="modal-btn btn-blue" onclick="closeModal()">关闭</button>`;
+        openModal(html);
+    }
+
+    function showInventory() {
+        playSound('click');
+        let html = `<h2>🎒 我的背包</h2><div class="scroll-list">`;
+        let hasItems = false;
+        for (let key in itemDB) {
+            let count = state.inventory[key];
+            if (count > 0) {
+                hasItems = true;
+                html += `
+                    <div class="list-item bag-item">
+                        <div class="ach-icon" style="filter:none;opacity:1;">${itemDB[key].icon}</div>
+                        <div class="bag-info"><h4>${itemDB[key].name} <span style="color:#64748b;font-size:12px;">x${count}</span></h4><p>${itemDB[key].desc}</p></div>
+                        <button class="use-btn" onclick="useItem('${key}')">使用</button>
+                    </div>`;
+            }
+        }
+        if (!hasItems) html += `<p style="color:#94a3b8; margin: 30px 0; text-align:center;">背包空空如也。</p>`;
+        html += `</div><button class="modal-btn btn-grey" onclick="closeModal()">关闭</button>`;
+        openModal(html);
+    }
+
+    function useItem(key) {
+        if (state.inventory[key] <= 0) return;
+        if (key === 'scanner') {
+            if (!window.searchContext) { showToast('📡 只能在准备搜查时使用！'); return; }
+            state.inventory[key]--; playSound('ding'); closeModal();
+            window.searchContext.forceSuccess = true;
+            executeSearchLogic();
+            saveGame(true); return;
+        }
+        state.inventory[key]--;
+        if (key === 'coffee') { state.stamina = Math.min(state.maxStamina, state.stamina + 5); showToast('☕ 体力恢复了 5 点！'); addLog('喝了一杯特浓咖啡，体力+5'); }
+        if (key === 'note') { state.morale += 20; showToast('📜 校风增加了 20 点！'); addLog('使用了校长特批条，校风+20'); }
+        playSound('ding'); updateUI(); saveGame(true); showInventory();
+    }
+
+    function giveRandomItem() {
+        let rand = Math.random();
+        let itemKey = rand < 0.4 ? 'coffee' : (rand < 0.7 ? 'scanner' : 'note');
+        state.inventory[itemKey]++;
+        showToast(`🎁 获得 [${itemDB[itemKey].name}] x1`);
+        addLog(`🎁 意外获得道具：${itemDB[itemKey].name}`, 'highlight');
+        saveGame(true);
+    }
+
+    // --- 时间流逝 & 天气系统 ---
+    function nextTurn() {
+        if (state.stamina < 0) state.stamina = 0;
+        window.searchContext = null;
+
+        state.timeSlot++;
+        if (state.timeSlot > 3) {
+            state.timeSlot = 1; state.day++;
+            
+            // 每天刷新天气
+            state.weather = weatherPool[Math.floor(Math.random() * weatherPool.length)];
+            addLog(`新的一天开始了，今天天气：${state.weather.name}。${state.weather.desc}`, 'normal');
+            
+            // 每日恢复体力
+            let baseRecover = state.day === 7 ? 6 : 2;
+            let actualRecover = Math.max(0, baseRecover + state.weather.staminaMod);
+            state.stamina = Math.min(state.maxStamina, state.stamina + actualRecover);
+            
+            if (state.day > 7) { triggerWeeklySummary(); return; }
+        }
+
+        updateUI();
+        saveGame(true);
+        if (!state.eventTriggeredThisTurn) checkRandomEvent();
+        state.eventTriggeredThisTurn = false; 
+    }
+
+    function consumeAction(cost) {
+        state.stamina -= cost;
+        if (cost === 0) {
+            state.consecutiveRest++;
+            if (state.consecutiveRest >= 5) unlockAchievement('h_tired');
+        } else {
+            state.consecutiveRest = 0;
+        }
+        updateUI();
+    }
+
+    // --- 随机事件 ---
+    function checkRandomEvent() {
+        if (Math.random() > 0.35) return; // 触发率 35%
+        
+        let events = [
+            { w: 15, fn: evtSports }, { w: 10, fn: evtGovReward },
+            { w: 10, fn: evtParentComplaint }, { w: 15, fn: evtStudentPrank },
+            { w: 10, fn: evtAnonymousLetter }, { w: 10, fn: evtTeacherHelp },
+            { w: 15, fn: evtMoralDilemma } // 新增道德抉择事件
+        ];
+        let totalWeight = events.reduce((sum, e) => sum + e.w, 0);
+        let roll = Math.random() * totalWeight, current = 0;
+        for (let e of events) {
+            current += e.w;
+            if (roll < current) { e.fn(); break; }
+        }
+    }
+
+    function evtMoralDilemma() {
+        state.eventTriggeredThisTurn = true; playSound('click');
+        openModal(`
+            <h2 style="color:var(--btn-purple)">艰难的抉择</h2>
+            <p>你在走廊抓到一个正在玩手机的贫困生。他哭着求你，说手机是攒了很久的钱买的，还要用来联系生病的奶奶。</p>
+            <p>你要怎么做？</p>
+            <div class="grid-2">
+                <button class="modal-btn btn-grey" onclick="handleMerciful()">网开一面<br><span style="font-size:12px;opacity:0.8">不扣绩效，增加校风</span></button>
+                <button class="modal-btn btn-red" onclick="handleStrict()">铁面无私<br><span style="font-size:12px;opacity:0.8">查扣手机，扣除校风</span></button>
+            </div>
+        `);
+    }
+
+    function handleMerciful() {
+        unlockAchievement('h_merciful');
+        state.morale = Math.min(100, state.morale + 10);
+        addLog('你放过了贫困生，校风+10。学生对你感激涕零。', 'highlight');
+        closeModal(); updateUI(); nextTurn();
+    }
+
+    function handleStrict() {
+        state.performance += 50; state.weeklyPerf += 50; state.caught++; state.weeklyCaught++;
+        state.morale -= 15;
+        addLog('你铁面无私没收了手机，绩效+50，校风-15。', 'danger');
+        closeModal(); updateUI(); nextTurn();
+    }
+
+    function evtSports() {
+        state.eventTriggeredThisTurn = true; state.probModifier += 0.15;
+        playSound('bad'); addLog('运动会召开，全校带手机概率增加。', 'danger');
+        openModal(`<h2>【运动会】</h2><p>学生带手机拍照增多。<br><b>本周查手机概率 +15%！</b></p><button class="modal-btn" onclick="closeModal(); saveGame(true);">知道了</button>`);
+    }
+
+    function evtGovReward() {
+        state.eventTriggeredThisTurn = true; playSound('ding'); unlockAchievement('favored');
+        addLog('教育局对你的工作表示认可，发来嘉奖。', 'highlight');
+        openModal(`<h2 style="color:var(--btn-orange)">教育局嘉奖</h2><p>局长对你的管理非常满意！</p><p style="color:var(--btn-orange);font-weight:bold;font-size:18px;">绩效 +200</p>
+        <div class="grid-2">
+            <button class="modal-btn btn-green" onclick="acceptReward()">接受</button>
+            <button class="modal-btn btn-grey" onclick="closeModal(); saveGame(true);">跳过</button>
+        </div>`);
+    }
+
+    function acceptReward() {
+        state.performance += 200; state.weeklyPerf += 200; updateUI();
+        closeModal(); nextTurn();
+    }
+
+    function evtParentComplaint() {
+        state.eventTriggeredThisTurn = true; playSound('bad'); state.morale -= 10;
+        addLog('家长投诉你管理太严，校风-10。', 'danger');
+        openModal(`<h2 style="color:var(--btn-red)">家长投诉</h2><p>家长反映你查手机太严。<br><b>校风 -10</b></p><button class="modal-btn btn-red" onclick="closeModal(); updateUI(); saveGame(true);">头疼</button>`);
+    }
+
+    function evtStudentPrank() {
+        state.eventTriggeredThisTurn = true; playSound('bad'); state.stamina = Math.max(0, state.stamina - 2);
+        addLog('被学生恶作剧绊倒，体力-2。', 'danger');
+        openModal(`<h2>学生恶作剧</h2><p>你被绊了一跤。<br><b>体力 -2</b></p><button class="modal-btn btn-grey" onclick="closeModal(); updateUI(); saveGame(true);">算你们狠</button>`);
+    }
+
+    function evtAnonymousLetter() {
+        state.eventTriggeredThisTurn = true; playSound('ding');
+        state.performance += 80; state.weeklyPerf += 80; state.caught += 2; state.weeklyCaught += 2; state.history.totalCaught += 2;
+        giveRandomItem();
+        addLog('收到匿名举报信，查获2部手机。', 'highlight');
+        openModal(`<h2 style="color:var(--btn-purple)">匿名举报信</h2><p>你依据情报查获了 2 部手机！<br><b>绩效 +80</b></p><button class="modal-btn btn-purple" onclick="closeModal(); updateUI(); saveGame(true);">收下情报</button>`);
+    }
+
+    function evtTeacherHelp() {
+        state.eventTriggeredThisTurn = true; playSound('ding'); state.probModifier += 0.2;
+        giveRandomItem();
+        addLog('老教师提供了一份怀疑名单。', 'highlight');
+        openModal(`<h2>老教师协助</h2><p>老班主任给你提供了一份名单，并塞给了你一个道具。<br><b>本周查手机概率 +20%</b></p><button class="modal-btn btn-blue" onclick="closeModal(); saveGame(true);">感谢老同志</button>`);
+    }
+
+    // --- 核心行动：查手机 ---
+    function startSearch() {
+        initAudio(); playSound('click');
+        if (state.stamina < 2) return openModal(`<h2>体力不足</h2><p>去休息一下吧。</p><button class="modal-btn" onclick="closeModal()">确定</button>`);
+        if (state.morale <= 0) return openModal(`<h2>校风崩溃</h2><p>学生已经暴动，无法查手机！</p><button class="modal-btn" onclick="closeModal()">确定</button>`);
+        
+        openModal(`
+            <h2>选择年级</h2>
+            <div class="grid-2">
+                <button class="modal-btn btn-blue" onclick="selectClass('高一')">高一年级<br><span style="font-size:11px;opacity:0.7">手机多，绩效低</span></button>
+                <button class="modal-btn btn-blue" onclick="selectClass('高二')">高二年级<br><span style="font-size:11px;opacity:0.7">中规中矩</span></button>
+                <button class="modal-btn btn-blue" onclick="selectClass('高三')" style="grid-column: span 2;">高三年级<br><span style="font-size:11px;opacity:0.7">藏得深，绩效极高</span></button>
+            </div>
+            <button class="modal-btn btn-grey" onclick="closeModal()">取消</button>
+        `);
+    }
+
+    function selectClass(grade) {
+        playSound('click');
+        let conf = gradesConfig[grade];
+        openModal(`
+            <h2>${grade} · 选择班级</h2>
+            <p style="color:#64748b; font-size:12px;">${conf.desc}</p>
+            <div class="grid-2">
+                <button class="modal-btn btn-blue" onclick="selectLocation('${grade}', 1)">${grade}(1)班</button>
+                <button class="modal-btn btn-blue" onclick="selectLocation('${grade}', 2)">${grade}(2)班</button>
+                <button class="modal-btn btn-blue" onclick="selectLocation('${grade}', 3)">${grade}(3)班</button>
+                <button class="modal-btn btn-blue" onclick="selectLocation('${grade}', 4)">${grade}(4)班</button>
+            </div>
+            <button class="modal-btn btn-grey" onclick="startSearch()">返回年级</button>
+        `);
+    }
+
+    function selectLocation(grade, cls) {
+        playSound('click');
+        openModal(`
+            <h2>${grade}(${cls})班 · 搜查位置</h2>
+            <div class="grid-2" style="gap:15px;">
+                <button class="modal-btn btn-orange" onclick="prepareSearch('${grade}', ${cls}, '桌洞', 1.3, 1)">桌洞<br><span style="font-size:12px;opacity:0.8">概率x1.3</span></button>
+                <button class="modal-btn btn-blue" onclick="prepareSearch('${grade}', ${cls}, '书包', 1.0, 1)">书包<br><span style="font-size:12px;opacity:0.8">正常概率</span></button>
+                <button class="modal-btn btn-purple" onclick="prepareSearch('${grade}', ${cls}, '口袋', 0.6, 2)">口袋<br><span style="font-size:12px;opacity:0.8">难查，奖励翻倍</span></button>
+                <button class="modal-btn btn-grey" onclick="prepareSearch('${grade}', ${cls}, '讲台', 0.4, 1.5)">讲台<br><span style="font-size:12px;opacity:0.8">概率低</span></button>
+            </div>
+            <button class="modal-btn btn-grey" onclick="selectClass('${grade}')">返回班级</button>
+        `);
+    }
+
+    function prepareSearch(grade, cls, locName, probMultiplier, rewardMultiplier) {
+        window.searchContext = { grade, cls, locName, probMult: probMultiplier, rewardMult: rewardMultiplier, forceSuccess: false };
+        let scannerCount = state.inventory.scanner;
+        let extraHtml = scannerCount > 0 ? `<button class="modal-btn" style="background:var(--btn-purple)" onclick="useItem('scanner')">📡 使用金属探测仪 (必定成功)</button>` : '';
+
+        openModal(`
+            <h2>确认搜查</h2>
+            <p>即将搜查 ${grade}(${cls}) 的 ${locName}。</p>
+            <p>消耗 2 体力。</p>
+            ${extraHtml}
+            <button class="modal-btn btn-orange" onclick="executeSearch()">直接搜查</button>
+            <button class="modal-btn btn-grey" onclick="selectLocation('${grade}', ${cls})">返回</button>
+        `);
+    }
+
+    function executeSearch() {
+        if (!window.searchContext) return;
+        consumeAction(2);
+        closeModal();
+        executeSearchLogic();
+    }
+
+    function executeSearchLogic() {
+        let ctx = window.searchContext;
+        let gradeConf = gradesConfig[ctx.grade];
+        
+        // 综合计算概率：基础 + 修正 + 年级修正 + 位置修正 + 天气修正
+        let finalProb = ctx.forceSuccess ? 1 : Math.min(0.95, 
+            (state.baseProb + state.probModifier + state.weather.probMod) * ctx.probMult * gradeConf.probMod
+        );
+        let isSuccess = Math.random() < finalProb;
+
+        state.history.locations.push(ctx.locName);
+        if (state.history.locations.length > 3) state.history.locations.shift();
+
+        setTimeout(() => {
+            if (isSuccess) {
+                playSound('ding');
+                let caughtCount = Math.floor(Math.random() * 2) + 1; // 1-2部
+                let perfGain = Math.round(caughtCount * 15 * ctx.rewardMult * gradeConf.perfMod);
+                
+                state.caught += caughtCount; state.performance += perfGain; state.weeklyPerf += perfGain; state.weeklyCaught += caughtCount;
+                state.history.totalCaught += caughtCount;
+                state.morale -= 4;
+
+                if (state.history.totalCaught >= 30) unlockAchievement('h_workaholic');
+                if (state.history.locations.join(',') === '讲台,讲台,讲台') unlockAchievement('h_spy');
+                if (state.history.locations.join(',') === '口袋,口袋,口袋') unlockAchievement('h_lucky');
+                if (caughtCount >= 5) unlockAchievement('richMan');
+                if (!state.unlockedAchievements['firstBlood']) unlockAchievement('firstBlood');
+
+                addLog(`在${ctx.grade}(${ctx.cls})的${ctx.locName}查获${caughtCount}部手机，绩效+${perfGain}。`, 'highlight');
+                if (Math.random() < 0.3) giveRandomItem();
+
+                openModal(`
+                    <h2 style="color:var(--btn-green)">查获手机！</h2>
+                    <p>在${ctx.grade}(${ctx.cls})班的<b>${ctx.locName}</b>中查获 <b>${caughtCount}</b> 部手机！</p>
+                    <p style="color:var(--btn-green);font-weight:bold;font-size:18px;">绩效 +${perfGain}</p>
+                    <p style="color:var(--btn-red);font-size:14px;">校风 -4</p>
+                    <button class="modal-btn btn-green" onclick="closeModal(); nextTurn();">继续</button>
+                `);
+            } else {
+                playSound('bad');
+                state.consecutiveFail++; state.consecutiveSuccess = 0;
+                state.morale -= 1;
+                addLog(`在${ctx.grade}(${ctx.cls})的${ctx.locName}一无所获，校风-1。`);
+                openModal(`
+                    <h2 style="color:#94a3b8">一无所获</h2>
+                    <p>在${ctx.grade}(${ctx.cls})班的<b>${ctx.locName}</b>中未查到手机。<br>这次学生很老实。</p>
+                    <p style="color:var(--btn-red);font-size:14px;">校风 -1</p>
+                    <button class="modal-btn btn-grey" onclick="closeModal(); nextTurn();">继续</button>
+                `);
+            }
+            checkMoraleCrisis(); updateUI(); saveGame(true);
+        }, 200);
+    }
+
+    function checkMoraleCrisis() {
+        // 极端状态 1：校风危急 (触发突击)
+        if (state.morale < 20 && state.morale > 0 && Math.random() < 0.4) {
+            unlockAchievement('ironHead');
+            setTimeout(() => {
+                playSound('bad');
+                openModal(`<h2 style="color:var(--btn-red)">教导主任的愤怒</h2><p>校风危急！你怒不可遏。选择高一进行突击搜查！</p><button class="modal-btn btn-red" onclick="executeCrisis()">突击搜查</button>`);
+            }, 500);
+        }
+        // 极端状态 2：校风崩盘 (罢工)
+        else if (state.morale <= 0) {
+            playSound('bad');
+            addLog('全校学生罢课，你被迫停职反省一天！', 'danger');
+            openModal(`<h2 style="color:var(--btn-red)">学生罢课</h2><p>校风降至0，学生集体罢课抗议。<br><b>你被扣除 50 绩效，并强制跳过当前时段！</b></p><button class="modal-btn btn-red" onclick="handleStrike()">无奈妥协</button>`);
+        }
+    }
+
+    function handleStrike() {
+        state.performance = Math.max(0, state.performance - 50);
+        state.morale = 10; // 稍微回一点，防止死循环
+        closeModal(); updateUI();
+        nextTurn();
+    }
+
+    function executeCrisis() {
+        let extraCaught = Math.floor(Math.random() * 4) + 3;
+        let perfGain = extraCaught * 10;
+        state.caught += extraCaught; state.performance += perfGain; state.weeklyPerf += perfGain; state.weeklyCaught += extraCaught;
+        state.history.totalCaught += extraCaught;
+        state.morale -= 15;
+        if (state.history.totalCaught >= 30) unlockAchievement('h_workaholic');
+        addLog(`突击搜查查扣${extraCaught}部手机，校风大幅下降。`, 'danger');
+        
+        openModal(`<h2>突击搜查结果</h2><p>暴怒搜查查扣 <b>${extraCaught}</b> 部！</p><p style="color:var(--btn-green);font-weight:bold;">绩效 +${perfGain}</p><p style="color:var(--btn-red);">校风 -15</p><button class="modal-btn btn-red" onclick="closeModal(); updateUI(); saveGame(true);">继续</button>`);
+    }
+
+    // --- 其他行动 ---
+    function holdMeeting() {
+        initAudio(); playSound('click');
+        if (state.stamina < 3) return openModal(`<h2>体力不足</h2><button class="modal-btn" onclick="closeModal()">确定</button>`);
+        
+        consumeAction(3);
+        state.performance += 5; state.weeklyPerf += 5; state.morale += 5;
+        let extraText = '';
+        if (Math.random() < 0.4) {
+            state.probModifier += 0.1;
+            extraText = `<p style="color:var(--btn-red);font-size:14px;">⚠ 学生不满！全校手机概率 +10%</p>`;
+            addLog('召开了年级大会，但学生非常不满。', 'danger');
+        } else {
+            addLog('召开了年级大会，校风+5，绩效+5。');
+        }
+        openModal(`<h2>年级大会</h2><p style="color:var(--btn-green);font-weight:bold;">绩效 +5 · 校风 +5</p>${extraText}<button class="modal-btn btn-blue" onclick="closeModal(); nextTurn();">继续</button>`);
+    }
+
+    function rest() {
+        initAudio(); playSound('click');
+        if (state.stamina >= state.maxStamina) return openModal(`<h2>精力充沛</h2><button class="modal-btn" onclick="closeModal()">确定</button>`);
+        
+        consumeAction(0); 
+        let recover = 4;
+        state.stamina = Math.min(state.maxStamina, state.stamina + recover);
+        addLog(`休息了一下，体力+${recover}。`);
+        openModal(`<h2>休息</h2><p style="color:var(--btn-green);font-weight:bold;">体力 +${recover}</p><button class="modal-btn btn-green" onclick="closeModal(); nextTurn();">继续</button>`);
+    }
+
+    // --- 周总结 ---
+    function triggerWeeklySummary() {
+        playSound('ding');
+        if (state.week >= 3) unlockAchievement('survivor');
+
+        let totalScore = state.weeklyPerf + (Math.max(0, state.morale) * 2);
+        let rank, bonus, desc;
+
+        if (totalScore >= 800) { rank = "铁血教头"; bonus = 84000; desc = "绩效拉满，校风崩盘，杀敌一千自损八百。"; }
+        else if (totalScore >= 500) { rank = "严抓实干"; bonus = 35000; desc = "平衡得当，学生怨声载道但也无可奈何。"; }
+        else if (totalScore >= 200) { rank = "合格主任"; bonus = 12000; desc = "中规中矩，下周继续保持。"; }
+        else { rank = "摸鱼主任"; bonus = 3000; desc = "这周基本在办公室喝茶。"; }
+
+        saveGame(true);
+        addLog(`第${state.week}周结束，获得称号【${rank}】`, 'highlight');
+
+        openModal(`
+            <div class="summary-box">
+                <div class="summary-title">一周工作总结</div>
+                <div class="summary-row"><span>查扣手机</span><span>${state.weeklyCaught} 部</span></div>
+                <div class="summary-row"><span>绩效评分</span><span>${state.weeklyPerf} 分</span></div>
+                <div class="summary-row"><span>校风终值</span><span style="color:${state.morale < 40 ? '#ef4444' : '#fff'}">${state.morale} ${state.morale > 60 ? '优' : '危'}</span></div>
+                <div class="summary-row"><span>本周奖金</span><span style="color:#fbbf24">${bonus.toLocaleString()} 元</span></div>
+                <div style="margin: 15px 0 10px; font-size: 14px; color: #94a3b8; text-align:center;">— 本周称号 —</div>
+                <div class="rank-title">${rank}</div>
+                <p style="font-size: 14px; color: #cbd5e1; text-align: center;">${desc}</p>
+            </div>
+            <button class="modal-btn btn-orange" onclick="startNextWeek()" style="margin-top: 15px;">开启下一周</button>
+        `);
+    }
+
+    function startNextWeek() {
+        closeModal(); playSound('click');
+        state.week++; state.day = 1; state.timeSlot = 1;
+        state.stamina = 15; state.morale = Math.min(100, state.morale + 20);
+        state.probModifier = 0; state.weeklyPerf = 0; state.weeklyCaught = 0;
+        state.history.locations = [];
+        state.weather = weatherPool[0];
+        updateUI(); saveGame(true);
+    }
+
+    function resetGame() {
+        initAudio(); playSound('bad');
+        if(confirm('确定重置所有进度吗？（包含成就和背包）')) {
+            localStorage.removeItem(SAVE_KEY);
+            initState(); updateUI(); closeModal();
+            document.getElementById('log-panel').innerHTML = '';
+            showToast('🗑️ 存档已清空');
+        }
+    }
+
+    // --- 启动 ---
+    if (!loadGame()) {
+        initState(); 
+        addLog('游戏开始，欢迎就任教导主任。');
+        updateUI();
+    }
+</script>
+</body>
+</html>
